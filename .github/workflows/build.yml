@@ -15,11 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-26-intel]
+        runner: [macos-26-intel]
     steps:
       - name: Download source
         run: |
-          curl -fL --retry 3 -o "$RUNNER_TEMP/src.tgz" "https://aka.doubaocdn.com/s/dbMPC7qVTg"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/src.tgz" "https://aka.doubaocdn.com/s/grtImvhpvj"
           tar -xzf "$RUNNER_TEMP/src.tgz" -C "$RUNNER_TEMP"
           mv "$RUNNER_TEMP/CoolDesktop-Facet" "$RUNNER_TEMP/project"
 
