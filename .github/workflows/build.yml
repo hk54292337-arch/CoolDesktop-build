@@ -1,1 +1,65 @@
-name: Build CoolDesktop 1.2.3\n\non:\n  push:\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\njobs:\n  build:\n    name: Build (${{ matrix.runner }})\n    runs-on: ${{ matrix.runner }}\n    timeout-minutes: 35\n    strategy:\n      fail-fast: false\n      matrix:\n        runner: [macos-15-intel, macos-26-intel]\n    steps:\n      - name: Download source\n        run: |\n          curl -fL --retry 3 -o "$RUNNER_TEMP/src.tgz" "https://aka.doubaocdn.com/s/dbMPC7qVTg"\n          tar -xzf "$RUNNER_TEMP/src.tgz" -C "$RUNNER_TEMP"\n          mv "$RUNNER_TEMP/CoolDesktop-Facet" "$RUNNER_TEMP/project"\n\n      - name: Show Xcode version\n        run: xcodebuild -version\n\n      - name: Install XcodeGen\n        run: brew install xcodegen\n\n      - name: Generate and build\n        working-directory: ${{ runner.temp }}/project\n        run: |\n          set -o pipefail\n          xcodegen generate\n          mkdir -p "$RUNNER_TEMP/out"\n          if ! xcodebuild -project Facet.xcodeproj -scheme Facet -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/out/build" build > "$RUNNER_TEMP/build.log" 2>&1; then\n            grep -n "error:" "$RUNNER_TEMP/build.log" | head -120 > "$RUNNER_TEMP/errors.txt" || true\n            tail -n 200 "$RUNNER_TEMP/build.log" >> "$RUNNER_TEMP/errors.txt" || true\n            cat "$RUNNER_TEMP/errors.txt"\n            exit 1\n          fi\n          tail -n 20 "$RUNNER_TEMP/build.log"\n          mkdir -p "$RUNNER_TEMP/ipa/Payload"\n          cp -R "$RUNNER_TEMP/out/build/Facet.app" "$RUNNER_TEMP/ipa/Payload/"\n          cd "$RUNNER_TEMP/ipa"\n          zip -qry CoolDesktop_1.2.3_unsigned.ipa Payload\n          ls -lh CoolDesktop_1.2.3_unsigned.ipa\n\n      - name: Publish IPA and logs\n        if: always()\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          gh release view v1.2.3 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create v1.2.3 -R "$GITHUB_REPOSITORY" --title "酷桌面 1.2.3 未签名 IPA" --notes "GitHub Actions 自动构建"\n          IPA="$RUNNER_TEMP/ipa/CoolDesktop_1.2.3_unsigned.ipa"\n          if [ -f "$IPA" ]; then\n            cp "$IPA" "$RUNNER_TEMP/CoolDesktop_1.2.3_unsigned.ipa"\n            gh release upload v1.2.3 "$RUNNER_TEMP/CoolDesktop_1.2.3_unsigned.ipa" -R "$GITHUB_REPOSITORY" --clobber\n          fi\n          if [ -f "$RUNNER_TEMP/build.log" ]; then\n            cp "$RUNNER_TEMP/build.log" "$RUNNER_TEMP/build-${{ matrix.runner }}.log"\n            gh release upload v1.2.3 "$RUNNER_TEMP/build-${{ matrix.runner }}.log" -R "$GITHUB_REPOSITORY" --clobber || true\n          fi\n
+name: Build CoolDesktop 1.2.3
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-26-intel]
+    steps:
+      - name: Download source
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/src.tgz" "https://aka.doubaocdn.com/s/dbMPC7qVTg"
+          tar -xzf "$RUNNER_TEMP/src.tgz" -C "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/CoolDesktop-Facet" "$RUNNER_TEMP/project"
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate and build
+        working-directory: ${{ runner.temp }}/project
+        run: |
+          set -o pipefail
+          xcodegen generate
+          mkdir -p "$RUNNER_TEMP/out"
+          if ! xcodebuild -project Facet.xcodeproj -scheme Facet -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/out/build" build > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep -n "error:" "$RUNNER_TEMP/build.log" | head -120 > "$RUNNER_TEMP/errors.txt" || true
+            tail -n 200 "$RUNNER_TEMP/build.log" >> "$RUNNER_TEMP/errors.txt" || true
+            cat "$RUNNER_TEMP/errors.txt"
+            exit 1
+          fi
+          tail -n 20 "$RUNNER_TEMP/build.log"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/out/build/Facet.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry CoolDesktop_1.2.3_unsigned.ipa Payload
+          ls -lh CoolDesktop_1.2.3_unsigned.ipa
+
+      - name: Publish IPA and logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.2.3 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create v1.2.3 -R "$GITHUB_REPOSITORY" --title "酷桌面 1.2.3 未签名 IPA" --notes "GitHub Actions 自动构建"
+          IPA="$RUNNER_TEMP/ipa/CoolDesktop_1.2.3_unsigned.ipa"
+          if [ -f "$IPA" ]; then
+            cp "$IPA" "$RUNNER_TEMP/CoolDesktop_1.2.3_unsigned.ipa"
+            gh release upload v1.2.3 "$RUNNER_TEMP/CoolDesktop_1.2.3_unsigned.ipa" -R "$GITHUB_REPOSITORY" --clobber
+          fi
+          if [ -f "$RUNNER_TEMP/build.log" ]; then
+            cp "$RUNNER_TEMP/build.log" "$RUNNER_TEMP/build-${{ matrix.runner }}.log"
+            gh release upload v1.2.3 "$RUNNER_TEMP/build-${{ matrix.runner }}.log" -R "$GITHUB_REPOSITORY" --clobber || true
+          fi
